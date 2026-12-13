@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Financial Helper</title>
+<meta name="claude:search" content="Financial Helper is a savings goal tracker. Set a goal and a target amount, record deposits and withdrawals, and see a progress ring, the amount remaining and the monthly saving needed to hit a target date. Data stays in the browser. Similar to a savings planner or money goal calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e4f1ed; --card:#fcfefd; --ink:#1d3b36; --muted:#5f7f78; --line:#d3e5df;
+  --accent:#2f9e7a; --accent-ink:#ffffff; --track:#d7eae4; --gold:#e3a53b; --danger:#c4574f;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1424; --card:#142038; --ink:#e6edf8; --muted:#93a4c0; --line:#26354f;
+    --accent:#45c28b; --accent-ink:#06210f; --track:#26354f; --gold:#f0b84a; --danger:#e57c73;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1424; --card:#142038; --ink:#e6edf8; --muted:#93a4c0; --line:#26354f;
+  --accent:#45c28b; --accent-ink:#06210f; --track:#26354f; --gold:#f0b84a; --danger:#e57c73;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; min-height:100vh; background:var(--bg); color:var(--ink); line-height:1.5;
+  font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:clamp(16px,4vw,48px) 16px; display:flex; justify-content:center}
+main{width:100%; max-width:720px; display:grid; gap:16px}
+h1,h2,.big{font-family:"Fraunces",Georgia,"Times New Roman",serif}
+h1{font-size:clamp(2.2rem,7vw,3.2rem); font-weight:800; letter-spacing:-.02em; margin:0}
+.lead{color:var(--muted); margin:4px 0 8px}
+h2{font-size:1.2rem; margin:0 0 14px; font-weight:600}
+.card{background:var(--card); border:1px solid var(--line); border-radius:24px; padding:26px; box-shadow:0 8px 28px rgba(30,80,65,.09)}
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+label{display:grid; gap:6px; font-weight:500; font-size:.95rem}
+input,select{font:inherit; color:var(--ink); background:var(--bg); border:1.5px solid var(--line);
+  border-radius:12px; padding:12px 14px; width:100%; min-width:0}
+.wide{grid-column:1/-1}
+:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+button{font:inherit; cursor:pointer}
+.hero{display:flex; align-items:center; gap:24px; flex-wrap:wrap}
+.ring{position:relative; width:190px; height:190px; flex:none}
+.ring svg{width:100%; height:100%; transform:rotate(-90deg)}
+.ring .t{stroke:var(--track)} .ring .f{stroke:var(--accent); transition:stroke-dashoffset .5s ease}
+.ring .pct{position:absolute; inset:0; display:grid; place-content:center; text-align:center}
+.big{font-size:2.6rem; font-weight:800; line-height:1}
+.pct small{color:var(--muted)}
+.stats{flex:1; min-width:200px; display:grid; gap:12px}
+.stat span{display:block; color:var(--muted); font-size:.9rem}
+.stat b{font-size:1.5rem; font-family:"Fraunces",Georgia,serif}
+.note{margin-top:16px; padding:12px 14px; border-radius:12px; background:var(--bg); border-left:4px solid var(--gold)}
+.note.win{border-left-color:var(--accent)}
+.row{display:flex; gap:8px; margin-top:12px}
+.btn{flex:1; border:0; border-radius:999px; padding:13px; font-weight:600; transition:transform .15s ease, filter .15s ease}
+.btn:hover{transform:translateY(-1px); filter:brightness(1.05)}
+.dep{background:var(--accent); color:var(--accent-ink)}
+.wd{background:transparent; color:var(--ink); border:1.5px solid var(--line)}
+ul{list-style:none; margin:16px 0 0; padding:0}
+li{display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line)}
+li .d{flex:1; overflow-wrap:anywhere}
+li .d small{display:block; color:var(--muted)}
+li .a{font-weight:600} li .a.pos{color:var(--accent)} li .a.neg{color:var(--danger)}
+li button{background:none; border:0; color:var(--muted); font-size:1.3rem; padding:2px 8px; border-radius:8px}
+li button:hover{color:var(--danger)}
+.empty{color:var(--muted); margin:16px 0 0}
+.err{color:var(--danger); min-height:1.2em; margin:8px 0 0; font-size:.95rem}
+@media (max-width:480px){.grid{grid-template-columns:1fr}.hero{justify-content:center}}
+@media (prefers-reduced-motion: reduce){.ring .f{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Financial Helper</h1>
+    <p class="lead">Every little bit counts. Set a goal, add what you save, and watch it grow.</p>
+  </header>
+
+  <section class="card" aria-labelledby="hProgress">
+    <h2 id="hProgress">Your progress</h2>
+    <div class="hero">
+      <div class="ring">
+        <svg viewBox="0 0 160 160" aria-hidden="true">
+          <circle class="t" cx="80" cy="80" r="70" fill="none" stroke-width="14"/>
+          <circle class="f" id="ringF" cx="80" cy="80" r="70" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="439.8" stroke-dashoffset="439.8"/>
+        </svg>
+        <div class="pct"><div class="big" id="pct">0%</div><small id="goalLbl">of your goal</small></div>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><span>Saved so far</span><b id="saved">0</b></div>
+        <div class="stat"><span>Goal</span><b id="goal">0</b></div>
+        <div class="stat"><span>Still to save</span><b id="left">0</b></div>
+      </div>
+    </div>
+    <div class="note" id="note"></div>
+  </section>
+
+  <section class="card" aria-labelledby="hGoal">
+    <h2 id="hGoal">Your goal</h2>
+    <div class="grid">
+      <label class="wide">What are you saving for?
+        <input type="text" id="name" placeholder="Emergency fund, new laptop, holiday" maxlength="60"></label>
+      <label>Amount you want to reach
+        <input type="number" id="target" min="0" step="any" inputmode="decimal" placeholder="5000"></label>
+      <label>Already saved before today
+        <input type="number" id="start" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+      <label>Target date (optional)
+        <input type="date" id="date"></label>
+      <label>Currency
+        <select id="cur"><option value="USD">US dollar ($)</option><option value="EUR">Euro (€)</option><option value="GBP">Pound (£)</option></select></label>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hLog">
+    <h2 id="hLog">Add to your savings</h2>
+    <div class="grid">
+      <label>Amount
+        <input type="number" id="amt" min="0" step="any" inputmode="decimal" placeholder="100"></label>
+      <label>Note (optional)
+        <input type="text" id="memo" placeholder="Monthly deposit" maxlength="60"></label>
+    </div>
+    <div class="row">
+      <button class="btn dep" id="addBtn" type="button">Add deposit</button>
+      <button class="btn wd" id="wdBtn" type="button">Take out money</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <ul id="hist"></ul>
+  </section>
+</main>
+
+<script>
+const KEY = "financial-helper";
+let S = { name:"", target:0, start:0, date:"", cur:"USD", entries:[] };
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) S = Object.assign(S, JSON.parse(raw));
+} catch (e) {}
+if (!Array.isArray(S.entries)) S.entries = [];
+
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const money = n => new Intl.NumberFormat(undefined, { style:"currency", currency:S.cur, maximumFractionDigits:2 }).format(n);
+
+function render() {
+  const total = S.start + S.entries.reduce((a, e) => a + e.amt, 0);
+  const left = Math.max(S.target - total, 0);
+  const pct = S.target > 0 ? Math.min(total / S.target * 100, 100) : 0;
+  $("pct").textContent = Math.floor(pct) + "%";
+  $("goalLbl").textContent = S.name ? "of " + S.name : "of your goal";
+  $("ringF").style.strokeDashoffset = 439.8 * (1 - pct / 100);
+  $("saved").textContent = money(total);
+  $("goal").textContent = money(S.target);
+  $("left").textContent = money(left);
+
+  const note = $("note"); note.classList.remove("win");
+  if (S.target <= 0) {
+    note.textContent = "Enter the amount you want to reach to see your plan.";
+  } else if (total >= S.target) {
+    note.classList.add("win");
+    note.textContent = "Goal reached. You have saved " + money(total) + ".";
+  } else if (S.date) {
+    const days = (new Date(S.date + "T00:00:00") - new Date()) / 864e5;
+    if (days <= 0) note.textContent = "Your target date has passed and you still need " + money(left) + ". Choose a new date to get a fresh plan.";
+    else {
+      const months = Math.max(Math.ceil(days / 30.44), 1);
+      note.textContent = "Save about " + money(left / months) + " per month for " + months + (months === 1 ? " month" : " months") + " to reach your goal by the target date.";
+    }
+  } else {
+    note.textContent = "Add a target date to see how much to save each month.";
+  }
+  if (S.target > 0 && total < S.target) {
+    const cheer = pct < 1 ? "Every journey starts with the first deposit."
+      : pct < 25 ? "Nice start, you’re on your way."
+      : pct < 50 ? "You’re building real momentum."
+      : pct < 75 ? "Over halfway there. Keep it up!"
+      : "So close. The finish line is in sight.";
+    note.textContent += " " + cheer;
+  }
+
+  const ul = $("hist"); ul.innerHTML = "";
+  if (!S.entries.length) {
+    const p = document.createElement("p"); p.className = "empty";
+    p.textContent = "No entries yet. Add your first deposit above.";
+    ul.appendChild(p); return;
+  }
+  S.entries.slice().reverse().forEach(e => {
+    const li = document.createElement("li");
+    const d = document.createElement("div"); d.className = "d";
+    d.textContent = e.memo || (e.amt >= 0 ? "Deposit" : "Withdrawal");
+    const sm = document.createElement("small");
+    sm.textContent = new Date(e.t).toLocaleDateString(undefined, { day:"numeric", month:"short", year:"numeric" });
+    d.appendChild(sm);
+    const a = document.createElement("span");
+    a.className = "a " + (e.amt >= 0 ? "pos" : "neg");
+    a.textContent = (e.amt >= 0 ? "+" : "−") + money(Math.abs(e.amt));
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "×"; b.setAttribute("aria-label", "Delete this entry");
+    b.addEventListener("click", () => { S.entries = S.entries.filter(x => x !== e); save(); render(); });
+    li.append(d, a, b); ul.appendChild(li);
+  });
+}
+
+$("name").value = S.name;
+$("target").value = S.target || "";
+$("start").value = S.start || "";
+$("date").value = S.date;
+$("cur").value = S.cur;
+
+$("name").addEventListener("input", e => { S.name = e.target.value; save(); render(); });
+$("target").addEventListener("input", e => { S.target = Math.max(parseFloat(e.target.value) || 0, 0); save(); render(); });
+$("start").addEventListener("input", e => { S.start = Math.max(parseFloat(e.target.value) || 0, 0); save(); render(); });
+$("date").addEventListener("input", e => { S.date = e.target.value; save(); render(); });
+$("cur").addEventListener("change", e => { S.cur = e.target.value; save(); render(); });
+
+function log(sign) {
+  const v = parseFloat($("amt").value);
+  if (!(v > 0)) { $("err").textContent = "Enter an amount greater than zero."; return; }
+  $("err").textContent = "";
+  S.entries.push({ amt: sign * v, memo: $("memo").value.trim(), t: Date.now() });
+  $("amt").value = ""; $("memo").value = "";
+  save(); render();
+}
+$("addBtn").addEventListener("click", () => log(1));
+$("wdBtn").addEventListener("click", () => log(-1));
+$("amt").addEventListener("keydown", e => { if (e.key === "Enter") log(1); });
+
+render();
+</script>
+</body>
+</html>
